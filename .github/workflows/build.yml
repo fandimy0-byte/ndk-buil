@@ -1,0 +1,31 @@
+name: Build libplugin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show repo files
+        run: find . -not -path './.git/*' -maxdepth 4 | head -80
+
+      - name: Build with ndk-build
+        run: |
+          MK=$(find . -name Android.mk -not -path './.git/*' | head -n1)
+          if [ -z "$MK" ]; then echo "Android.mk NOT FOUND - files were not uploaded correctly"; exit 1; fi
+          JNI=$(dirname "$MK")
+          PROJ=$(dirname "$JNI")
+          echo "Using $JNI (project $PROJ)"
+          cd "$PROJ"
+          "$ANDROID_NDK_HOME/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT="$(basename $JNI)/Android.mk" NDK_APPLICATION_MK="$(basename $JNI)/Application.mk" -j"$(nproc)"
+
+      - name: Upload .so files
+        uses: actions/upload-artifact@v4
+        with:
+          name: libplugin
+          path: '**/libs/*/libplugin.so'
